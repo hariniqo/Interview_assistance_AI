@@ -5,7 +5,7 @@ st.set_page_config(page_title ="Interview_assistance_AI ")
 st.title("AI INTERVIEW ASSISTANT")
 st.caption("Created by HARINI")
 role = st.selectbox("job_role",["python developer","java developer","Data Analyst","Full Stack developer"])
-key = st.secrets("Interview_assistance_key")
+key = st.secrets["Interview_assistance_key"]
 client = Groq(api_key = key)
 
 prompt = "Generate 5 interview questions for the role of "+ role
