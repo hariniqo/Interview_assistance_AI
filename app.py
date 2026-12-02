@@ -4,7 +4,7 @@ from groq import Groq
 st.set_page_config(page_title ="Interview_assistance_AI ")
 st.title("AI INTERVIEW ASSISTANT")
 st.caption("Created by HARINI")
-role = st.selectbox("job_role","java developer","Data Analyst","Full Stack developer"])
+role = st.selectbox("job_role",["python developer","java developer","Data Analyst","Full Stack developer"])
 key = st.secrets("")
 client = Groq(api_key = key)
 
