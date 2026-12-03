@@ -16,6 +16,8 @@
 
 ---
 
+🚀 **Live app:** [Try AI Interview Assistant](https://interviewassistanceai-8jsdmsyksang65j55pkwer.streamlit.app/)
+
 ## ✨ Features
 
 <table>
