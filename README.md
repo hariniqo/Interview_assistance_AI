@@ -1,80 +1,120 @@
-<p align="center"><img src="assets/banner.svg" alt="AI Interview Assistant" width="100%"></p>
+<div align="center">
 
-<p align="center">
-  <a href="https://interviewassistanceai-8jsdmsyksang65j55pkwer.streamlit.app/"><img src="https://img.shields.io/badge/Live_Demo-Open_App-2438E8?style=for-the-badge&logo=streamlit&logoColor=white" alt="Live demo"></a>
-  <img src="https://img.shields.io/badge/Python-3.10+-0E1445?style=for-the-badge&logo=python&logoColor=white" alt="Python">
-  <img src="https://img.shields.io/badge/Groq-gpt--oss--120b-FFD23F?style=for-the-badge" alt="Groq">
-</p>
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0E1445,100:2438E8&height=220&section=header&text=AI%20Interview%20Assistant&fontSize=48&fontColor=ffffff&fontAlignY=38&desc=Practise%20technical%20interviews%2C%20one%20question%20at%20a%20time&descSize=18&descAlignY=60&animation=fadeIn" width="100%" alt="AI Interview Assistant">
 
-## About
+<img src="https://readme-typing-svg.demolab.com?font=Gabarito&weight=600&size=24&duration=2800&pause=900&color=2438E8&center=true&vCenter=true&width=600&lines=Pick+your+job+role;Answer+like+it's+the+real+interview;Check+what+a+strong+answer+covers;Download+your+practice+notes" alt="Pick a role, answer, check the hint, download your notes">
 
-AI Interview Assistant is a Streamlit app for practising technical interviews. Choose a job role and experience level, and an AI interviewer asks you questions one at a time.
+<br>
 
-## How it works
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Try_it_now-FFD23F?style=for-the-badge&logo=streamlit&logoColor=0E1445)](https://interviewassistanceai-8jsdmsyksang65j55pkwer.streamlit.app/)
 
-<p align="center"><img src="assets/flow.svg" alt="How it works" width="100%"></p>
+![Python](https://img.shields.io/badge/Python-0E1445?style=flat-square&logo=python&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-2438E8?style=flat-square&logo=streamlit&logoColor=white)
+![Groq](https://img.shields.io/badge/Groq-gpt--oss--120b-0E1445?style=flat-square)
 
-## Features
+</div>
 
-| Feature | What it does |
-|---|---|
-| Role selection | Python, Java, Data Analyst, Full Stack |
-| Experience levels | Fresher, 1-3 years, 3+ years |
-| Question count | 3 to 10 per interview |
-| Progress bar | Shows the current and answered questions |
-| Answer hints | Explains what a strong answer covers |
-| Download | Saves questions, answers and hints as a text file |
+---
 
-## Tech stack
+## ✨ Features
 
-- **Frontend:** Streamlit with custom CSS
-- **AI model:** `openai/gpt-oss-120b` on Groq
-- **Language:** Python
+<table>
+<tr>
+<td width="50%" valign="top">
 
-## Run locally
+### 🎯 Targeted questions
+Choose from Python Developer, Java Developer, Data Analyst or Full Stack Developer.
+
+</td>
+<td width="50%" valign="top">
+
+### 📈 Your level
+Practise as a fresher, with 1-3 years or with 3+ years of experience.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 💬 One at a time
+Answer 3 to 10 questions, with a progress bar and your answers kept as you move.
+
+</td>
+<td valign="top">
+
+### 💡 Hints and notes
+See what a strong answer covers, then download your questions, answers and hints.
+
+</td>
+</tr>
+</table>
+
+## 🔄 How it works
+
+```mermaid
+flowchart LR
+    A([Choose role and level]) --> B([Start interview])
+    B --> C[Groq model writes questions]
+    C --> D[Type your answer]
+    D --> E[Check the hint]
+    E -->|Next question| D
+    E --> F([Download notes])
+```
+
+## 🛠️ Tech stack
+
+| Layer | Technology |
+|:--|:--|
+| Interface | Streamlit with custom CSS |
+| AI model | `openai/gpt-oss-120b` |
+| Inference | Groq API |
+| Language | Python |
+
+## 🚀 Quick start
+
+**1. Clone and install**
 
 ```bash
-git clone <your-repository-url>
-cd <your-repository-folder>
+git clone https://github.com/hariniqo/Interview_assistance_AI.git
+cd Interview_assistance_AI
 pip install -r requirements.txt
 ```
 
-Create `.streamlit/secrets.toml`:
+**2. Add your API key** in `.streamlit/secrets.toml`
 
 ```toml
 Interview_assistance_key = "your_groq_api_key"
 ```
 
-Start the app:
+**3. Run**
 
 ```bash
 streamlit run app.py
 ```
 
-> Never commit `secrets.toml`. Add it to `.gitignore`.
+> [!IMPORTANT]
+> Never commit `secrets.toml`. On Streamlit Community Cloud, add the key in the app's **Secrets** settings.
 
-## Project structure
+## 🗺️ Roadmap
 
-```
-├── app.py
-├── requirements.txt
-├── README.md
-├── assets/
-│   ├── banner.svg
-│   └── flow.svg
-└── .streamlit/
-    └── config.toml
-```
+- [x] Role and experience level selection
+- [x] One-question-at-a-time interview
+- [x] Answer hints and download
+- [ ] AI feedback and scoring
+- [ ] Voice answers
+- [ ] More job roles
 
-<details>
-<summary><b>Future improvements</b></summary>
+## 👩‍💻 Author
 
-- AI feedback and scoring for each answer
-- Voice-based answers
-- More job roles
+<div align="center">
 
-</details>
+**Harini**<br>
+B.Tech Artificial Intelligence & Data Science
 
-## Author
+[![GitHub](https://img.shields.io/badge/GitHub-hariniqo-0E1445?style=for-the-badge&logo=github)](https://github.com/hariniqo)
 
-**Harini** · [GitHub](https://github.com/hariniqo)
+⭐ **Star this repository if it helped you prepare.**
+
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:2438E8,100:0E1445&height=110&section=footer" width="100%" alt="">
+
+</div>
