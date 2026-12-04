@@ -140,7 +140,7 @@ PROJECT_FIELDS = [("Project Title", False), ("Project Description", True),
 DEFAULTS = {
     "profile": {
         "Your Name": "Harini",
-        "Year of Study": "2nd year, B.Tech AI & Data Science",
+        "Year of Study": "3rd year, B.Tech AI & Data Science",
         "College Name": "Sethu Institute of Technology",
         "Self Introduction": "I am an AI and Data Science student who loves programming "
                              "(Java is my strongest language), IoT and educational technology. "
