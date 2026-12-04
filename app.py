@@ -137,7 +137,7 @@ with st.sidebar:
     # TASK 3: two expandable tabs. Edit the text below with your own details.
     with st.expander("👤 Tab 1: My Profile"):
         st.markdown("**Name:** Harini")
-        st.markdown("**Year:** 2nd year, B.Tech AI & Data Science")  # change if needed
+        st.markdown("**Year:** 3rd year, B.Tech AI & Data Science")  # change if needed
         st.markdown("**College:** Sethu Institute of Technology")
         st.markdown(
             "**Self intro:** I am an AI and Data Science student who loves programming "
