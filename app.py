@@ -4,7 +4,7 @@ import json
 import streamlit as st
 from groq import Groq
 
-st.set_page_config(page_title="AI Interview Assistant", layout="wide")
+st.set_page_config(page_title="AI Interview Assistant", layout="wide", initial_sidebar_state="expanded")
 
 # Design: calm and professional. Navy text, one blue accent, white cards.
 st.markdown("""
@@ -68,19 +68,23 @@ def move(step):
     st.session_state["current"] += step
 
 
+with st.sidebar:
+    st.subheader("Interview tips")
+    st.markdown("- Explain your thinking step by step\n"
+                "- Use examples from your own projects\n"
+                "- Say so if you are unsure, then reason it out")
+
 left, right = st.columns([1, 2], gap="large")
 
 with left:
     st.title("AI Interview Assistant")
     st.markdown('<p class="byline">Created by <b>Harini</b></p>', unsafe_allow_html=True)
     with st.container(key="setup"):
-        role = st.pills("Job role",
-                        ["Python Developer", "Java Developer", "Data Analyst", "Full Stack Developer"],
-                        default="Python Developer")
-        level = st.segmented_control("Experience level", ["Fresher", "1-3 years", "3+ years"], default="Fresher", width="stretch")
+        role = st.selectbox("Job role",
+                            ["Python Developer", "Java Developer", "Data Analyst", "Full Stack Developer"])
+        level = st.radio("Experience level", ["Fresher", "1-3 years", "3+ years"])
         count = st.slider("Number of questions", 3, 10, 5)
-        clicked = st.button("Start interview", type="primary", width="stretch",
-                            disabled=not (role and level))
+        clicked = st.button("Start interview", type="primary", width="stretch")
 
 with right:
     if clicked:
