@@ -48,6 +48,9 @@ section[data-testid="stSidebar"] h1 { font-size:1.9rem; line-height:1.1; padding
 # Models to try in order. If one is retired or not available to your account, the next is used.
 MODELS = ["openai/gpt-oss-20b", "llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
 
+# VALIDATION: an answer needs at least this many words to be accepted
+MIN_WORDS = 5
+
 
 def ask(client, prompt):
     last_error = None
@@ -84,10 +87,27 @@ def generate(role, level, count):
 
 def save_answer(i, key):
     st.session_state["answers"][i] = st.session_state[key]
+    st.session_state["submitted"] = False  # an edited answer must be submitted again
 
 
 def move(step):
     st.session_state["current"] += step
+
+
+def go_to(i):
+    st.session_state["current"] = i
+
+
+def invalid_answers():
+    """Return the positions of questions whose answers are empty or too short."""
+    answers = st.session_state["answers"]
+    return [n for n in range(len(st.session_state["questions"]))
+            if len(answers.get(n, "").split()) < MIN_WORDS]
+
+
+def submit():
+    st.session_state["tried"] = True
+    st.session_state["submitted"] = not invalid_answers()
 
 
 # SIDEBAR: everything inside this block appears in the left panel
@@ -115,6 +135,7 @@ if clicked:
             raise ValueError("The model returned no questions.")
         st.session_state.update(
             questions=questions, answers={}, current=0, role=role, level=level,
+            tried=False, submitted=False,
             round=st.session_state.get("round", 0) + 1,
         )
     except Exception as e:
@@ -147,8 +168,23 @@ else:
 
     back, forward = st.columns(2)
     back.button("Previous question", on_click=move, args=(-1,), disabled=i == 0, width="stretch")
-    forward.button("Next question", on_click=move, args=(1,), disabled=i == total - 1,
-                   type="primary", width="stretch")
+    if i < total - 1:
+        forward.button("Next question", on_click=move, args=(1,), type="primary", width="stretch")
+    else:
+        forward.button("Submit interview", on_click=submit, type="primary", width="stretch")
+
+    # VALIDATION MESSAGE: shown after the first submit attempt, updates as answers are fixed
+    if st.session_state.get("submitted"):
+        st.success("Interview submitted. You can download your answers below.")
+    elif st.session_state.get("tried"):
+        bad = invalid_answers()
+        if bad:
+            numbers = ", ".join(str(n + 1) for n in bad)
+            st.error(f"Write at least {MIN_WORDS} words for question(s): {numbers}")
+            if i != bad[0]:
+                st.button(f"Go to question {bad[0] + 1}", on_click=go_to, args=(bad[0],))
+        else:
+            st.info("All answers are complete. Select Submit interview on the last question.")
 
     notes = "\n\n".join(
         f"Question {n + 1} ({x['topic']})\n{x['question']}\n\n"
