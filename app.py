@@ -4,7 +4,8 @@ import json
 import streamlit as st
 from groq import Groq
 
-st.set_page_config(page_title="AI Interview Assistant", page_icon="🎤", layout="wide")
+st.set_page_config(page_title="AI Interview Assistant", page_icon="🎤", layout="wide",
+                   initial_sidebar_state="expanded")
 
 # Design: an interview "stage". The question is the one bold element; setup stays quiet.
 st.markdown("""
@@ -14,12 +15,13 @@ st.markdown("""
 .stApp, .stApp p, .stApp label, .stApp button, .stApp textarea { font-family:'Atkinson Hyperlegible', Verdana, sans-serif; }
 .stApp h1, .stage .q, .stage .big { font-family:'Gabarito', 'Trebuchet MS', sans-serif; }
 header[data-testid="stHeader"] { background:transparent; }
-.block-container { max-width:1180px; padding-top:3.5rem; }
-.stApp h1 { color:var(--ink); font-size:clamp(2rem,4vw,2.8rem); line-height:1.05; padding:0 0 .4rem; }
-.byline { color:var(--ink); margin-bottom:1.2rem; }
+.block-container { max-width:900px; padding-top:3.5rem; }
+section[data-testid="stSidebar"] { background:var(--mist); }
+section[data-testid="stSidebar"] h1, section[data-testid="stSidebar"] p,
+section[data-testid="stSidebar"] label { color:var(--ink); }
+section[data-testid="stSidebar"] h1 { font-size:1.9rem; line-height:1.1; padding:0 0 .4rem; }
+.byline { margin-bottom:1.2rem; }
 .byline b { background:linear-gradient(transparent 55%, var(--marker) 55%); }
-
-.st-key-setup { border-top:4px solid var(--ink); padding-top:1.2rem; }
 
 .stage { position:relative; background:var(--cobalt); border-radius:24px; padding:clamp(1.5rem,4vw,3rem);
   min-height:340px; display:flex; flex-direction:column; justify-content:space-between; gap:2rem; margin-bottom:2.2rem; }
@@ -75,68 +77,68 @@ def move(step):
     st.session_state["current"] += step
 
 
-left, right = st.columns([1, 2], gap="large")
-
-with left:
+# SIDEBAR: everything inside this block appears in the left panel
+with st.sidebar:
     st.title("AI Interview Assistant")
     st.markdown('<p class="byline">Created by <b>HARINI</b></p>', unsafe_allow_html=True)
-    with st.container(key="setup"):
-        role = st.pills("Job role",
-                        ["Python Developer", "Java Developer", "Data Analyst", "Full Stack Developer"],
-                        default="Python Developer")
-        level = st.segmented_control("Experience level", ["Fresher", "1-3 years", "3+ years"], default="Fresher")
-        count = st.slider("Number of questions", 3, 10, 5)
-        clicked = st.button("Start interview", type="primary", width="stretch",
-                            disabled=not (role and level))
 
-with right:
-    if clicked:
-        try:
-            with st.spinner("Your interviewer is preparing..."):
-                questions = generate(role, level, count)
-            if not questions:
-                raise ValueError("The model returned no questions.")
-            st.session_state.update(
-                questions=questions, answers={}, current=0, role=role, level=level,
-                round=st.session_state.get("round", 0) + 1,
-            )
-        except Exception as e:
-            st.error(f"Questions could not be generated. Select Start interview to try again. Details: {e}")
+    # DROP-DOWN: returns the one item selected from the list
+    role = st.selectbox("Job role",
+                        ["Python Developer", "Java Developer", "Data Analyst", "Full Stack Developer"])
 
-    questions = st.session_state.get("questions")
-    if not questions:
-        st.markdown(
-            '<div class="stage"><p class="big">Ready when<br>you are.</p>'
-            '<p class="sub">Choose a role and level, then select Start interview. '
-            'You will get one question at a time.</p></div>', unsafe_allow_html=True)
-    else:
-        i, total = st.session_state["current"], len(questions)
-        q, answers = questions[i], st.session_state["answers"]
-        track = "".join(
-            f'<i class="{"now" if n == i else "done" if answers.get(n, "").strip() else ""}"></i>'
-            for n in range(total))
-        st.markdown(
-            f'<div class="stage"><div class="meta"><span class="topic">{html.escape(q["topic"])}</span>'
-            f'<span>Question {i + 1} of {total}</span></div>'
-            f'<p class="q">{html.escape(q["question"])}</p>'
-            f'<div class="track">{track}</div></div>', unsafe_allow_html=True)
+    # OPTION SELECTION: all choices stay visible, only one can be picked
+    level = st.radio("Experience level", ["Fresher", "1-3 years", "3+ years"])
 
-        key = f"answer_{st.session_state['round']}_{i}"
-        st.text_area("Your answer", value=answers.get(i, ""), key=key, height=160,
-                     placeholder="Answer as you would in the real interview",
-                     on_change=save_answer, args=(i, key))
-        with st.expander("What a strong answer covers", key=f"hint_{st.session_state['round']}_{i}"):
-            st.write(q["hint"])
+    count = st.slider("Number of questions", 3, 10, 5)
+    clicked = st.button("Start interview", type="primary", width="stretch")
 
-        back, forward = st.columns(2)
-        back.button("Previous question", on_click=move, args=(-1,), disabled=i == 0, width="stretch")
-        forward.button("Next question", on_click=move, args=(1,), disabled=i == total - 1,
-                       type="primary", width="stretch")
+if clicked:
+    try:
+        # LOADING ICON: spins while the indented code is running
+        with st.spinner("Your interviewer is preparing..."):
+            questions = generate(role, level, count)
+        if not questions:
+            raise ValueError("The model returned no questions.")
+        st.session_state.update(
+            questions=questions, answers={}, current=0, role=role, level=level,
+            round=st.session_state.get("round", 0) + 1,
+        )
+    except Exception as e:
+        st.error(f"Questions could not be generated. Select Start interview to try again. Details: {e}")
 
-        notes = "\n\n".join(
-            f"Question {n + 1} ({x['topic']})\n{x['question']}\n\n"
-            f"My answer:\n{answers.get(n, '')}\n\nStrong answer covers: {x['hint']}"
-            for n, x in enumerate(questions))
-        st.download_button("Download my interview", f"{st.session_state['role']} ({st.session_state['level']})\n\n{notes}",
-                           "interview_practice.txt", width="stretch")
+questions = st.session_state.get("questions")
+if not questions:
+    st.markdown(
+        '<div class="stage"><p class="big">Ready when<br>you are.</p>'
+        '<p class="sub">Choose a role and level in the sidebar, then select Start interview. '
+        'You will get one question at a time.</p></div>', unsafe_allow_html=True)
+else:
+    i, total = st.session_state["current"], len(questions)
+    q, answers = questions[i], st.session_state["answers"]
+    track = "".join(
+        f'<i class="{"now" if n == i else "done" if answers.get(n, "").strip() else ""}"></i>'
+        for n in range(total))
+    st.markdown(
+        f'<div class="stage"><div class="meta"><span class="topic">{html.escape(q["topic"])}</span>'
+        f'<span>Question {i + 1} of {total}</span></div>'
+        f'<p class="q">{html.escape(q["question"])}</p>'
+        f'<div class="track">{track}</div></div>', unsafe_allow_html=True)
 
+    key = f"answer_{st.session_state['round']}_{i}"
+    st.text_area("Your answer", value=answers.get(i, ""), key=key, height=160,
+                 placeholder="Answer as you would in the real interview",
+                 on_change=save_answer, args=(i, key))
+    with st.expander("What a strong answer covers", key=f"hint_{st.session_state['round']}_{i}"):
+        st.write(q["hint"])
+
+    back, forward = st.columns(2)
+    back.button("Previous question", on_click=move, args=(-1,), disabled=i == 0, width="stretch")
+    forward.button("Next question", on_click=move, args=(1,), disabled=i == total - 1,
+                   type="primary", width="stretch")
+
+    notes = "\n\n".join(
+        f"Question {n + 1} ({x['topic']})\n{x['question']}\n\n"
+        f"My answer:\n{answers.get(n, '')}\n\nStrong answer covers: {x['hint']}"
+        for n, x in enumerate(questions))
+    st.download_button("Download my interview", f"{st.session_state['role']} ({st.session_state['level']})\n\n{notes}",
+                       "interview_practice.txt", width="stretch")
