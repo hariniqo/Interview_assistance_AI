@@ -45,6 +45,25 @@ section[data-testid="stSidebar"] h1 { font-size:1.9rem; line-height:1.1; padding
 
 
 # NOTE: generate() is my own version (your original was not shared). Swap in yours if it differs.
+# Models to try in order. If one is retired or not available to your account, the next is used.
+MODELS = ["openai/gpt-oss-20b", "llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
+
+
+def ask(client, prompt):
+    last_error = None
+    for model in MODELS:
+        try:
+            return client.chat.completions.create(
+                model=model,
+                messages=[{"role": "user", "content": prompt}],
+            )
+        except Exception as e:
+            last_error = e
+            if "model_not_found" not in str(e) and "does not exist" not in str(e):
+                raise
+    raise last_error
+
+
 def generate(role, level, count):
     client = Groq(api_key=os.environ.get("Interview_assistance_key") or st.secrets["Interview_assistance_key"])
     prompt = (
@@ -53,11 +72,7 @@ def generate(role, level, count):
         '"topic" (2-3 words), "question" (one clear question) and '
         '"hint" (2-3 sentences on what a strong answer covers). No markdown, no extra text.'
     )
-    resp = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.7,
-    )
+    resp = ask(client, prompt)
     text = resp.choices[0].message.content.strip()
     text = text.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
     items = json.loads(text)
