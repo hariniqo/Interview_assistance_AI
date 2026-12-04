@@ -134,23 +134,23 @@ def submit():
 with st.sidebar:
     st.title("AI Interview Assistant")
 
-    # TASK 3: two expandable tabs. Edit the text below with your own details.
-    with st.expander("👤 Tab 1: My Profile"):
-        st.markdown("**Name:** Harini")
-        st.markdown("**Year:** 3rd year, B.Tech AI & Data Science")  # change if needed
-        st.markdown("**College:** Sethu Institute of Technology")
-        st.markdown(
-            "**Self intro:** I am an AI and Data Science student who loves programming "
-            "(Java is my strongest language), IoT and educational technology. "
-            "I want to become an inventor in AI and robotics."
-        )
+    # TASK 3: two expandable tabs. Every field is editable by the user.
+    st.header("👤 My Profile")
+    with st.expander("Personal Information", expanded=True):
+        st.text_input("Your Name", key="p_name")
+        st.text_input("Year of Study", key="p_year")
+        st.text_input("College Name", key="p_college")
+        st.text_area("Self Introduction", key="p_intro",
+                     placeholder="Write your own self introduction...")
 
-    with st.expander("📘 Tab 2: Project Description"):
-        st.write(
-            "AI Interview Assistant generates interview questions for a chosen role, level and "
-            "difficulty using an LLM. You answer one question at a time, and the AI marks every "
-            "answer out of 10 with feedback. Built with Streamlit and the Groq API."
-        )
+    with st.expander("📁 My Project Details"):
+        st.text_input("Project Title", key="j_title")
+        st.text_area("Project Description", key="j_desc",
+                     placeholder="Explain your actual project...")
+        st.text_input("Technologies Used", key="j_tech",
+                      placeholder="Python, AI, ML, Streamlit...")
+        st.text_area("Key Features", key="j_features",
+                     placeholder="Enter your project features...")
 
     st.divider()
 
