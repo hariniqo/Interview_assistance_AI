@@ -1,11 +1,11 @@
 import html
 import json
 import os
+import re
 
 import streamlit as st
 from groq import Groq
 
-# SIDEBAR: start with the sidebar open so the setup panel is visible straight away
 st.set_page_config(page_title="AI Interview Assistant", page_icon="🎤", layout="wide",
                    initial_sidebar_state="expanded")
 
@@ -43,41 +43,42 @@ section[data-testid="stSidebar"] h1 { font-size:1.9rem; line-height:1.1; padding
 </style>
 """, unsafe_allow_html=True)
 
-
-# NOTE: generate() is my own version (your original was not shared). Swap in yours if it differs.
-# Models to try in order. If one is retired or not available to your account, the next is used.
-MODELS = ["openai/gpt-oss-20b", "llama-3.1-8b-instant", "llama-3.3-70b-versatile"]
+# TASK 5: models shown in the radio button (two OpenAI models + one Qwen model, all on Groq)
+MODEL_OPTIONS = {
+    "OpenAI GPT-OSS 20B": "openai/gpt-oss-20b",
+    "OpenAI GPT-OSS 120B": "openai/gpt-oss-120b",
+    "Qwen 3 32B": "qwen/qwen3-32b",
+}
 
 # VALIDATION: an answer needs at least this many words to be accepted
 MIN_WORDS = 5
 
 
-def ask(client, prompt):
-    last_error = None
-    for model in MODELS:
-        try:
-            return client.chat.completions.create(
-                model=model,
-                messages=[{"role": "user", "content": prompt}],
-            )
-        except Exception as e:
-            last_error = e
-            if "model_not_found" not in str(e) and "does not exist" not in str(e):
-                raise
-    raise last_error
+def get_client():
+    return Groq(api_key=os.environ.get("Interview_assistance_key") or st.secrets["Interview_assistance_key"])
 
 
-def generate(role, level, count):
-    client = Groq(api_key=os.environ.get("Interview_assistance_key") or st.secrets["Interview_assistance_key"])
+def ask(client, model, prompt):
+    """Send the prompt to the model chosen in the radio button and return clean text."""
+    resp = client.chat.completions.create(
+        model=model,
+        messages=[{"role": "user", "content": prompt}],
+    )
+    text = resp.choices[0].message.content or ""
+    # Qwen can add <think>...</think> reasoning; remove it so the JSON can be parsed
+    return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+
+
+def generate(role, level, difficulty, count, model):
+    # TASK 2: difficulty is added to the prompt, just like role and level
     prompt = (
-        f"Create {count} interview questions for a {level} {role}. "
+        f"Create {count} {difficulty}-difficulty interview questions for a {level} {role}. "
         "Return ONLY a JSON array. Each item must be an object with keys "
         '"topic" (2-3 words), "question" (one clear question) and '
         '"hint" (2-3 sentences on what a strong answer covers). No markdown, no extra text.'
     )
-    resp = ask(client, prompt)
-    text = resp.choices[0].message.content.strip()
-    text = text.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
+    text = ask(get_client(), model, prompt)
+    text = text[text.find("["):text.rfind("]") + 1]  # keep only the JSON array
     items = json.loads(text)
     return [
         {"topic": str(x["topic"]), "question": str(x["question"]), "hint": str(x["hint"])}
@@ -85,9 +86,8 @@ def generate(role, level, count):
     ][:count]
 
 
-def grade(questions, answers):
+def grade(questions, answers, model):
     """Ask the model to mark every answer out of 10. Returns one dict per question."""
-    client = Groq(api_key=os.environ.get("Interview_assistance_key") or st.secrets["Interview_assistance_key"])
     items = [{"number": n + 1, "question": q["question"], "strong_answer_covers": q["hint"],
               "answer": answers.get(n, "")} for n, q in enumerate(questions)]
     prompt = (
@@ -97,7 +97,7 @@ def grade(questions, answers):
         'with keys "score" (integer) and "feedback" (1-2 sentences on how to improve).\n\n'
         + json.dumps(items)
     )
-    text = ask(client, prompt).choices[0].message.content
+    text = ask(get_client(), model, prompt)
     marks = json.loads(text[text.find("["):text.rfind("]") + 1])
     if len(marks) != len(questions):
         raise ValueError("The model did not mark every question.")
@@ -106,12 +106,11 @@ def grade(questions, answers):
 
 def save_answer(i, key):
     st.session_state["answers"][i] = st.session_state[key]
-    st.session_state["submitted"] = False  # an edited answer must be submitted again
+    st.session_state["submitted"] = False
     st.session_state["marks"] = None
 
 
 def move(step):
-    # a fast double click can run this twice, so never go past the first or last question
     last = len(st.session_state["questions"]) - 1
     st.session_state["current"] = max(0, min(st.session_state["current"] + step, last))
 
@@ -121,7 +120,6 @@ def go_to(i):
 
 
 def invalid_answers():
-    """Return the positions of questions whose answers are empty or too short."""
     answers = st.session_state["answers"]
     return [n for n in range(len(st.session_state["questions"]))
             if len(answers.get(n, "").split()) < MIN_WORDS]
@@ -132,31 +130,56 @@ def submit():
     st.session_state["submitted"] = not invalid_answers()
 
 
-# SIDEBAR: everything inside this block appears in the left panel
+# ---------------- SIDEBAR ----------------
 with st.sidebar:
     st.title("AI Interview Assistant")
-    st.markdown('<p class="byline">Created by <b>HARINI</b></p>', unsafe_allow_html=True)
 
-    # DROP-DOWN: returns the one item selected from the list
+    # TASK 3: two expandable tabs. Edit the text below with your own details.
+    with st.expander("👤 Tab 1: My Profile"):
+        st.markdown("**Name:** Harini")
+        st.markdown("**Year:** 2nd year, B.Tech AI & Data Science")  # change if needed
+        st.markdown("**College:** Sethu Institute of Technology")
+        st.markdown(
+            "**Self intro:** I am an AI and Data Science student who loves programming "
+            "(Java is my strongest language), IoT and educational technology. "
+            "I want to become an inventor in AI and robotics."
+        )
+
+    with st.expander("📘 Tab 2: Project Description"):
+        st.write(
+            "AI Interview Assistant generates interview questions for a chosen role, level and "
+            "difficulty using an LLM. You answer one question at a time, and the AI marks every "
+            "answer out of 10 with feedback. Built with Streamlit and the Groq API."
+        )
+
+    st.divider()
+
+    # Drop-down: job role
     role = st.selectbox("Job role",
                         ["Python Developer", "Java Developer", "Data Analyst", "Full Stack Developer"])
 
-    # OPTION SELECTION: all choices stay visible, only one can be picked
+    # TASK 1: new drop-down for difficulty
+    difficulty = st.selectbox("Difficulty", ["Beginner", "Intermediate", "Advanced"])
+
     level = st.radio("Experience level", ["Fresher", "1-3 years", "3+ years"])
+
+    # TASK 5: radio button to pick the model
+    model_name = st.radio("Model", list(MODEL_OPTIONS))
 
     count = st.slider("Number of questions", 3, 10, 5)
     clicked = st.button("Start interview", type="primary", width="stretch")
 
-# MAIN AREA: the interview stage
+# ---------------- MAIN AREA ----------------
 if clicked:
     try:
-        # LOADING ICON: spins while the indented code is running
-        with st.spinner("Your interviewer is preparing..."):
-            questions = generate(role, level, count)
+        # TASK 4: spinner shows while the response is being generated
+        with st.spinner(f"Your interviewer ({model_name}) is preparing..."):
+            questions = generate(role, level, difficulty, count, MODEL_OPTIONS[model_name])
         if not questions:
             raise ValueError("The model returned no questions.")
         st.session_state.update(
             questions=questions, answers={}, current=0, role=role, level=level,
+            difficulty=difficulty, model=MODEL_OPTIONS[model_name],
             tried=False, submitted=False, marks=None,
             round=st.session_state.get("round", 0) + 1,
         )
@@ -167,11 +190,10 @@ questions = st.session_state.get("questions")
 if not questions:
     st.markdown(
         '<div class="stage"><p class="big">Ready when<br>you are.</p>'
-        '<p class="sub">Choose a role and level in the sidebar, then select Start interview. '
+        '<p class="sub">Choose a role, difficulty and model in the sidebar, then select Start interview. '
         'You will get one question at a time.</p></div>', unsafe_allow_html=True)
 else:
     total = len(questions)
-    # also repairs a session that already holds an out-of-range position
     i = st.session_state["current"] = max(0, min(st.session_state["current"], total - 1))
     q, answers = questions[i], st.session_state["answers"]
     track = "".join(
@@ -197,14 +219,13 @@ else:
     else:
         forward.button("Submit interview", on_click=submit, type="primary", width="stretch")
 
-    # VALIDATION MESSAGE: shown after the first submit attempt, updates as answers are fixed
     if st.session_state.get("submitted"):
         st.success("Interview submitted.")
-        # MARKS: marked once, then kept until an answer changes
         if not st.session_state.get("marks"):
             try:
+                # spinner again while the answers are being marked
                 with st.spinner("Marking your answers..."):
-                    st.session_state["marks"] = grade(questions, answers)
+                    st.session_state["marks"] = grade(questions, answers, st.session_state["model"])
             except Exception as e:
                 st.error(f"Your answers could not be marked. Details: {e}")
                 st.button("Try marking again")
@@ -233,5 +254,7 @@ else:
     if marks:
         notes = f"Total marks: {sum(m['score'] for m in marks)} / {10 * total}\n\n{notes}\n\nMarks and feedback\n" + "\n".join(
             f"Question {n + 1}: {m['score']} / 10 - {m['feedback']}" for n, m in enumerate(marks))
-    st.download_button("Download my interview", f"{st.session_state['role']} ({st.session_state['level']})\n\n{notes}",
-                       "interview_practice.txt", width="stretch")
+    st.download_button(
+        "Download my interview",
+        f"{st.session_state['role']} ({st.session_state['level']}, {st.session_state['difficulty']})\n\n{notes}",
+        "interview_practice.txt", width="stretch")
