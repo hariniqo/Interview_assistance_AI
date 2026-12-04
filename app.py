@@ -91,7 +91,9 @@ def save_answer(i, key):
 
 
 def move(step):
-    st.session_state["current"] += step
+    # a fast double click can run this twice, so never go past the first or last question
+    last = len(st.session_state["questions"]) - 1
+    st.session_state["current"] = max(0, min(st.session_state["current"] + step, last))
 
 
 def go_to(i):
@@ -148,7 +150,9 @@ if not questions:
         '<p class="sub">Choose a role and level in the sidebar, then select Start interview. '
         'You will get one question at a time.</p></div>', unsafe_allow_html=True)
 else:
-    i, total = st.session_state["current"], len(questions)
+    total = len(questions)
+    # also repairs a session that already holds an out-of-range position
+    i = st.session_state["current"] = max(0, min(st.session_state["current"], total - 1))
     q, answers = questions[i], st.session_state["answers"]
     track = "".join(
         f'<i class="{"now" if n == i else "done" if answers.get(n, "").strip() else ""}"></i>'
