@@ -130,27 +130,70 @@ def submit():
     st.session_state["submitted"] = not invalid_answers()
 
 
+# ---------------- EDITABLE SIDEBAR SECTIONS ----------------
+# Each field is (label, is_long_text). Defaults are shown first; edit them here or with the Edit button.
+PROFILE_FIELDS = [("Your Name", False), ("Year of Study", False),
+                  ("College Name", False), ("Self Introduction", True)]
+PROJECT_FIELDS = [("Project Title", False), ("Project Description", True),
+                  ("Technologies Used", False), ("Key Features", True)]
+
+DEFAULTS = {
+    "profile": {
+        "Your Name": "Harini",
+        "Year of Study": "2nd year, B.Tech AI & Data Science",
+        "College Name": "Sethu Institute of Technology",
+        "Self Introduction": "I am an AI and Data Science student who loves programming "
+                             "(Java is my strongest language), IoT and educational technology. "
+                             "I want to become an inventor in AI and robotics.",
+    },
+    "project": {
+        "Project Title": "AI Interview Assistant",
+        "Project Description": "Generates interview questions for a chosen role, level and difficulty "
+                               "using an LLM. You answer one question at a time and the AI marks "
+                               "every answer out of 10 with feedback.",
+        "Technologies Used": "Python, Streamlit, Groq API, LLMs",
+        "Key Features": "Role, difficulty and model selection; one question at a time; "
+                        "answer validation; AI marking with feedback; downloadable notes.",
+    },
+}
+for _name, _data in DEFAULTS.items():
+    st.session_state.setdefault(_name, dict(_data))  # keep edits across reruns
+
+
+def editable(name, fields):
+    """Show saved values with an Edit button; in edit mode show input boxes with Save / Cancel."""
+    data, flag = st.session_state[name], f"{name}_editing"
+    if st.session_state.get(flag):
+        with st.form(f"{name}_form"):
+            new = {label: (st.text_area if long else st.text_input)(label, value=data[label])
+                   for label, long in fields}
+            save_col, cancel_col = st.columns(2)
+            save = save_col.form_submit_button("Save", type="primary", width="stretch")
+            cancel = cancel_col.form_submit_button("Cancel", width="stretch")
+        if save or cancel:
+            if save:
+                st.session_state[name] = new
+            st.session_state[flag] = False
+            st.rerun()
+    else:
+        for label, _ in fields:
+            st.markdown(f"**{label}:** {data[label]}")
+        if st.button("✏️ Edit", key=f"{name}_edit_btn"):
+            st.session_state[flag] = True
+            st.rerun()
+
+
 # ---------------- SIDEBAR ----------------
 with st.sidebar:
     st.title("AI Interview Assistant")
 
-    # TASK 3: two expandable tabs. Every field is editable by the user.
+    # TASK 3: two expandable tabs. Default content is shown; the Edit button lets the user change it.
     st.header("👤 My Profile")
     with st.expander("Personal Information", expanded=True):
-        st.text_input("Your Name", key="p_name")
-        st.text_input("Year of Study", key="p_year")
-        st.text_input("College Name", key="p_college")
-        st.text_area("Self Introduction", key="p_intro",
-                     placeholder="Write your own self introduction...")
+        editable("profile", PROFILE_FIELDS)
 
     with st.expander("📁 My Project Details"):
-        st.text_input("Project Title", key="j_title")
-        st.text_area("Project Description", key="j_desc",
-                     placeholder="Explain your actual project...")
-        st.text_input("Technologies Used", key="j_tech",
-                      placeholder="Python, AI, ML, Streamlit...")
-        st.text_area("Key Features", key="j_features",
-                     placeholder="Enter your project features...")
+        editable("project", PROJECT_FIELDS)
 
     st.divider()
 
