@@ -1,3 +1,4 @@
+import hmac
 import html
 import json
 import os
@@ -160,10 +161,47 @@ for _name, _data in DEFAULTS.items():
     st.session_state.setdefault(_name, dict(_data))  # keep edits across reruns
 
 
+# ---------------- OWNER-ONLY EDITING ----------------
+# The Edit buttons are shown only after the owner unlocks them with a passcode.
+# Put the passcode in .streamlit/secrets.toml (or Streamlit Cloud > Settings > Secrets):
+#     owner_passcode = "choose-a-strong-passcode"
+def owner_passcode():
+    try:
+        return os.environ.get("owner_passcode") or st.secrets["owner_passcode"]
+    except Exception:
+        return None
+
+
+def is_owner():
+    return st.session_state.get("is_owner", False)
+
+
+def owner_login():
+    """Small sidebar box: visitors see a quiet lock, the owner unlocks editing."""
+    with st.expander("🔒 Owner", expanded=False):
+        if is_owner():
+            st.caption("Edit mode is on.")
+            if st.button("Log out", key="owner_logout"):
+                st.session_state["is_owner"] = False
+                st.session_state["profile_editing"] = False
+                st.session_state["project_editing"] = False
+                st.rerun()
+        else:
+            with st.form("owner_form", clear_on_submit=True):
+                code = st.text_input("Passcode", type="password")
+                if st.form_submit_button("Unlock editing", width="stretch"):
+                    expected = owner_passcode()
+                    if expected and hmac.compare_digest(code.encode(), expected.encode()):
+                        st.session_state["is_owner"] = True
+                        st.rerun()
+                    else:
+                        st.error("Wrong passcode.")
+
+
 def editable(name, fields):
     """Show saved values with an Edit button; in edit mode show input boxes with Save / Cancel."""
     data, flag = st.session_state[name], f"{name}_editing"
-    if st.session_state.get(flag):
+    if st.session_state.get(flag) and is_owner():
         with st.form(f"{name}_form"):
             new = {label: (st.text_area if long else st.text_input)(label, value=data[label])
                    for label, long in fields}
@@ -178,7 +216,7 @@ def editable(name, fields):
     else:
         for label, _ in fields:
             st.markdown(f"**{label}:** {data[label]}")
-        if st.button("✏️ Edit", key=f"{name}_edit_btn"):
+        if is_owner() and st.button("✏️ Edit", key=f"{name}_edit_btn"):
             st.session_state[flag] = True
             st.rerun()
 
@@ -195,7 +233,15 @@ with st.sidebar:
     with st.expander("📁 My Project Details"):
         editable("project", PROJECT_FIELDS)
 
-# ---------------- SETUP (main screen) ----------------
+    st.divider()
+    owner_login()
+
+# ---------------- MAIN SCREEN LAYOUT ----------------
+# The stage / question area is created first so it appears ABOVE the setup panel,
+# but it is filled in last (after Start interview has been handled).
+stage_area = st.container()
+
+# ---------------- SETUP (main screen, below the stage) ----------------
 # Open before the interview starts, collapses afterwards so the question gets the space.
 with st.expander("⚙️ Interview setup", expanded=not st.session_state.get("questions")):
     col1, col2 = st.columns(2)
@@ -232,75 +278,77 @@ if clicked:
     except Exception as e:
         st.error(f"Questions could not be generated. Select Start interview to try again. Details: {e}")
 
-questions = st.session_state.get("questions")
-if not questions:
-    st.markdown(
-        '<div class="stage"><p class="big">Ready when<br>you are.</p>'
-        '<p class="sub">Choose a role, difficulty and model above, then select Start interview. '
-        'You will get one question at a time.</p></div>', unsafe_allow_html=True)
-else:
-    total = len(questions)
-    i = st.session_state["current"] = max(0, min(st.session_state["current"], total - 1))
-    q, answers = questions[i], st.session_state["answers"]
-    track = "".join(
-        f'<i class="{"now" if n == i else "done" if answers.get(n, "").strip() else ""}"></i>'
-        for n in range(total))
-    st.markdown(
-        f'<div class="stage"><div class="meta"><span class="topic">{html.escape(q["topic"])}</span>'
-        f'<span>Question {i + 1} of {total}</span></div>'
-        f'<p class="q">{html.escape(q["question"])}</p>'
-        f'<div class="track">{track}</div></div>', unsafe_allow_html=True)
-
-    key = f"answer_{st.session_state['round']}_{i}"
-    st.text_area("Your answer", value=answers.get(i, ""), key=key, height=160,
-                 placeholder="Answer as you would in the real interview",
-                 on_change=save_answer, args=(i, key))
-    with st.expander("What a strong answer covers", key=f"hint_{st.session_state['round']}_{i}"):
-        st.write(q["hint"])
-
-    back, forward = st.columns(2)
-    back.button("Previous question", on_click=move, args=(-1,), disabled=i == 0, width="stretch")
-    if i < total - 1:
-        forward.button("Next question", on_click=move, args=(1,), type="primary", width="stretch")
+# ---------------- STAGE / INTERVIEW (shown above the setup) ----------------
+with stage_area:
+    questions = st.session_state.get("questions")
+    if not questions:
+        st.markdown(
+            '<div class="stage"><p class="big">Ready when<br>you are.</p>'
+            '<p class="sub">Choose a role, difficulty and model above, then select Start interview. '
+            'You will get one question at a time.</p></div>', unsafe_allow_html=True)
     else:
-        forward.button("Submit interview", on_click=submit, type="primary", width="stretch")
+        total = len(questions)
+        i = st.session_state["current"] = max(0, min(st.session_state["current"], total - 1))
+        q, answers = questions[i], st.session_state["answers"]
+        track = "".join(
+            f'<i class="{"now" if n == i else "done" if answers.get(n, "").strip() else ""}"></i>'
+            for n in range(total))
+        st.markdown(
+            f'<div class="stage"><div class="meta"><span class="topic">{html.escape(q["topic"])}</span>'
+            f'<span>Question {i + 1} of {total}</span></div>'
+            f'<p class="q">{html.escape(q["question"])}</p>'
+            f'<div class="track">{track}</div></div>', unsafe_allow_html=True)
 
-    if st.session_state.get("submitted"):
-        st.success("Interview submitted.")
-        if not st.session_state.get("marks"):
-            try:
-                # spinner again while the answers are being marked
-                with st.spinner("Marking your answers..."):
-                    st.session_state["marks"] = grade(questions, answers, st.session_state["model"])
-            except Exception as e:
-                st.error(f"Your answers could not be marked. Details: {e}")
-                st.button("Try marking again")
+        key = f"answer_{st.session_state['round']}_{i}"
+        st.text_area("Your answer", value=answers.get(i, ""), key=key, height=160,
+                     placeholder="Answer as you would in the real interview",
+                     on_change=save_answer, args=(i, key))
+        with st.expander("What a strong answer covers", key=f"hint_{st.session_state['round']}_{i}"):
+            st.write(q["hint"])
+
+        back, forward = st.columns(2)
+        back.button("Previous question", on_click=move, args=(-1,), disabled=i == 0, width="stretch")
+        if i < total - 1:
+            forward.button("Next question", on_click=move, args=(1,), type="primary", width="stretch")
+        else:
+            forward.button("Submit interview", on_click=submit, type="primary", width="stretch")
+
+        if st.session_state.get("submitted"):
+            st.success("Interview submitted.")
+            if not st.session_state.get("marks"):
+                try:
+                    # spinner again while the answers are being marked
+                    with st.spinner("Marking your answers..."):
+                        st.session_state["marks"] = grade(questions, answers, st.session_state["model"])
+                except Exception as e:
+                    st.error(f"Your answers could not be marked. Details: {e}")
+                    st.button("Try marking again")
+            marks = st.session_state.get("marks")
+            if marks:
+                score, out_of = sum(m["score"] for m in marks), 10 * total
+                st.metric("Your marks", f"{score} / {out_of} ({round(100 * score / out_of)}%)")
+                for n, m in enumerate(marks):
+                    st.markdown(f"**Question {n + 1}: {m['score']} / 10**")
+                    st.write(m["feedback"])
+        elif st.session_state.get("tried"):
+            bad = invalid_answers()
+            if bad:
+                numbers = ", ".join(str(n + 1) for n in bad)
+                st.error(f"Write at least {MIN_WORDS} words for question(s): {numbers}")
+                if i != bad[0]:
+                    st.button(f"Go to question {bad[0] + 1}", on_click=go_to, args=(bad[0],))
+            else:
+                st.info("All answers are complete. Select Submit interview on the last question.")
+
+        notes = "\n\n".join(
+            f"Question {n + 1} ({x['topic']})\n{x['question']}\n\n"
+            f"My answer:\n{answers.get(n, '')}\n\nStrong answer covers: {x['hint']}"
+            for n, x in enumerate(questions))
         marks = st.session_state.get("marks")
         if marks:
-            score, out_of = sum(m["score"] for m in marks), 10 * total
-            st.metric("Your marks", f"{score} / {out_of} ({round(100 * score / out_of)}%)")
-            for n, m in enumerate(marks):
-                st.markdown(f"**Question {n + 1}: {m['score']} / 10**")
-                st.write(m["feedback"])
-    elif st.session_state.get("tried"):
-        bad = invalid_answers()
-        if bad:
-            numbers = ", ".join(str(n + 1) for n in bad)
-            st.error(f"Write at least {MIN_WORDS} words for question(s): {numbers}")
-            if i != bad[0]:
-                st.button(f"Go to question {bad[0] + 1}", on_click=go_to, args=(bad[0],))
-        else:
-            st.info("All answers are complete. Select Submit interview on the last question.")
-
-    notes = "\n\n".join(
-        f"Question {n + 1} ({x['topic']})\n{x['question']}\n\n"
-        f"My answer:\n{answers.get(n, '')}\n\nStrong answer covers: {x['hint']}"
-        for n, x in enumerate(questions))
-    marks = st.session_state.get("marks")
-    if marks:
-        notes = f"Total marks: {sum(m['score'] for m in marks)} / {10 * total}\n\n{notes}\n\nMarks and feedback\n" + "\n".join(
-            f"Question {n + 1}: {m['score']} / 10 - {m['feedback']}" for n, m in enumerate(marks))
-    st.download_button(
-        "Download my interview",
-        f"{st.session_state['role']} ({st.session_state['level']}, {st.session_state['difficulty']})\n\n{notes}",
-        "interview_practice.txt", width="stretch")
+            notes = f"Total marks: {sum(m['score'] for m in marks)} / {10 * total}\n\n{notes}\n\nMarks and feedback\n" + "\n".join(
+                f"Question {n + 1}: {m['score']} / 10 - {m['feedback']}" for n, m in enumerate(marks))
+        st.download_button(
+            "Download my interview",
+            f"{st.session_state['role']} ({st.session_state['level']}, {st.session_state['difficulty']})\n\n{notes}",
+            "interview_practice.txt", width="stretch")
