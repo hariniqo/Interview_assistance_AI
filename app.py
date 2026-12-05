@@ -183,7 +183,7 @@ def editable(name, fields):
             st.rerun()
 
 
-# ---------------- SIDEBAR ----------------
+# ---------------- SIDEBAR (profile and project only) ----------------
 with st.sidebar:
     st.title("AI Interview Assistant")
 
@@ -195,19 +195,22 @@ with st.sidebar:
     with st.expander("📁 My Project Details"):
         editable("project", PROJECT_FIELDS)
 
-    st.divider()
+# ---------------- SETUP (main screen) ----------------
+# Open before the interview starts, collapses afterwards so the question gets the space.
+with st.expander("⚙️ Interview setup", expanded=not st.session_state.get("questions")):
+    col1, col2 = st.columns(2)
 
     # Drop-down: job role
-    role = st.selectbox("Job role",
-                        ["Python Developer", "Java Developer", "Data Analyst", "Full Stack Developer"])
+    role = col1.selectbox("Job role",
+                          ["Python Developer", "Java Developer", "Data Analyst", "Full Stack Developer"])
 
-    # TASK 1: new drop-down for difficulty
-    difficulty = st.selectbox("Difficulty", ["Beginner", "Intermediate", "Advanced"])
+    # TASK 1: drop-down for difficulty
+    difficulty = col2.selectbox("Difficulty", ["Beginner", "Intermediate", "Advanced"])
 
-    level = st.radio("Experience level", ["Fresher", "1-3 years", "3+ years"])
+    level = col1.radio("Experience level", ["Fresher", "1-3 years", "3+ years"])
 
     # TASK 5: radio button to pick the model
-    model_name = st.radio("Model", list(MODEL_OPTIONS))
+    model_name = col2.radio("Model", list(MODEL_OPTIONS))
 
     count = st.slider("Number of questions", 3, 10, 5)
     clicked = st.button("Start interview", type="primary", width="stretch")
@@ -233,7 +236,7 @@ questions = st.session_state.get("questions")
 if not questions:
     st.markdown(
         '<div class="stage"><p class="big">Ready when<br>you are.</p>'
-        '<p class="sub">Choose a role, difficulty and model in the sidebar, then select Start interview. '
+        '<p class="sub">Choose a role, difficulty and model above, then select Start interview. '
         'You will get one question at a time.</p></div>', unsafe_allow_html=True)
 else:
     total = len(questions)
